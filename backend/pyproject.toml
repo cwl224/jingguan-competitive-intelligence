@@ -8,6 +8,9 @@ version = "0.1.0"
 description = "FastAPI backend for the Jinguan competitive intelligence workbench"
 requires-python = ">=3.11"
 dependencies = [
+  "langchain>=1,<2",
+  "langchain-openai>=1,<2",
+  "langgraph>=1,<2",
   "fastapi>=0.115,<1",
   "beautifulsoup4>=4.12,<5",
   "feedparser>=6,<7",

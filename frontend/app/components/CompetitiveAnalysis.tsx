@@ -252,6 +252,19 @@ export default function CompetitiveAnalysis({ project }: Props) {
             </div>
           </section>
 
+          {result.research && (
+            <section className="analysis-summary">
+              <div>
+                <h2>模型研究结果 <Tag>{result.research.status}</Tag></h2>
+                {result.research.claims.map((claim, index) => (
+                  <p key={index}>{claim.text} <small>证据：{claim.evidence_ids.join("、")}</small></p>
+                ))}
+                {result.research.gaps.map((gap, index) => <p key={index}>待补充：{gap}</p>)}
+                {result.research.usage && <p>输入 {result.research.usage.input_tokens} / 输出 {result.research.usage.output_tokens} tokens · {result.research.elapsed_ms} ms</p>}
+                <details><summary>执行记录</summary><pre>{JSON.stringify(result.research.trace, null, 2)}</pre></details>
+              </div>
+            </section>
+          )}
           <div className="analysis-top-grid">
             <section className="agent-pipeline">
               <div className="section-heading-row"><div><span>Agent workflow</span><h2>分析轨迹</h2></div></div>

@@ -1210,6 +1210,7 @@ class BusinessRecommendation(APIModel):
 
 
 class CompetitiveAnalysisResult(APIModel):
+    research: dict[str, object] | None = None
     id: str
     project_id: str
     title: str

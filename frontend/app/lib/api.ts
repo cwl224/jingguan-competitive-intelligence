@@ -894,6 +894,14 @@ export type ComparisonCell = {
 };
 
 export type CompetitiveAnalysisResult = {
+  research?: {
+    status: string;
+    claims: Array<{ text: string; evidence_ids: string[] }>;
+    gaps: string[];
+    elapsed_ms?: number;
+    usage?: { input_tokens: number; output_tokens: number };
+    trace?: Array<{ stage: string; name?: string; status?: string }>;
+  } | null;
   id: string;
   project_id: string;
   title: string;

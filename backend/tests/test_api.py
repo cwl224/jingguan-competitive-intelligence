@@ -416,7 +416,7 @@ def test_competitive_analysis_agent_persists_matrix_swot_and_citations(
                 "project_id": "prj_ai_agent",
                 "competitors": ["OpenAI", "Google", "Anthropic"],
                 "dimensions": ["capability", "pricing", "governance", "release"],
-                "range_key": "30d",
+                "range_key": "all",
             },
         )
         assert response.status_code == 201, response.text
