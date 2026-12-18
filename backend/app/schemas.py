@@ -1074,6 +1074,7 @@ class RAGFilters(APIModel):
 
 
 class RAGQueryRequest(APIModel):
+    mode: Literal["extractive", "llm"] = "extractive"
     project_id: str = Field(min_length=1)
     question: str = Field(min_length=2, max_length=500)
     filters: RAGFilters = Field(default_factory=RAGFilters)
@@ -1108,7 +1109,10 @@ class RAGTrace(APIModel):
     query_terms: list[str]
     candidate_count: int = Field(ge=0)
     retrieved_count: int = Field(ge=0)
-    generation_mode: Literal["extractive_grounded"] = "extractive_grounded"
+    generation_mode: Literal["extractive_grounded", "llm_grounded", "llm_refused", "extractive_fallback"] = "extractive_grounded"
+    requested_mode: Literal["extractive", "llm"] = "extractive"
+    model_name: str | None = None
+    usage: dict[str, int] = Field(default_factory=dict)
     stages: list[RAGTraceStage]
 
 

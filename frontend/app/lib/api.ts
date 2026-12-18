@@ -862,7 +862,10 @@ export type RAGResponse = {
     query_terms: string[];
     candidate_count: number;
     retrieved_count: number;
-    generation_mode: "extractive_grounded";
+    generation_mode: "extractive_grounded" | "llm_grounded" | "llm_refused" | "extractive_fallback";
+    requested_mode: "extractive" | "llm";
+    model_name?: string | null;
+    usage: Record<string, number>;
     stages: Array<{
       key: string;
       label: string;
@@ -1189,10 +1192,11 @@ export function queryRAG(
   projectId: string,
   question: string,
   filters: RAGFilters = {},
+  mode: "extractive" | "llm" = "extractive",
 ) {
   return request<RAGResponse>("/api/v1/rag/query", {
     method: "POST",
-    body: JSON.stringify({ project_id: projectId, question, filters }),
+    body: JSON.stringify({ project_id: projectId, question, filters, mode }),
   });
 }
 
