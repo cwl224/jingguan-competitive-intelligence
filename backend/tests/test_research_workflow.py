@@ -57,10 +57,21 @@ def test_out_of_scope_tool_and_forged_citation():
     assert result['status'] == 'partial'
 
 
-def test_loop_limit():
-    result = ResearchWorkflow(DB(), RAG(), Model([call()]), max_rounds=1).run(request(), 'user')
-    assert result['status'] == 'limited'
-    assert result['claims'] == []
+def test_loop_limit_enters_report_without_tools():
+    class ReportModel(Model):
+        def bind_tools(self, tools):
+            outer = self
+            class Bound:
+                def invoke(self, messages):
+                    return call()
+            return Bound()
+        def invoke(self, messages):
+            assert '不得再调用工具' in messages[0].content
+            return AIMessage(content='{"claims":[{"text":"partial","evidence_ids":["e1"]}],"gaps":["B evidence missing"]}')
+    result = ResearchWorkflow(DB(), RAG(), ReportModel([]), max_rounds=1).run(request(), 'user')
+    assert result['status'] == 'partial'
+    assert result['claims']
+    assert result['trace'][-1]['stage'] == 'report'
 
 
 def test_detail_tool_cannot_read_arbitrary_id():
@@ -72,3 +83,18 @@ def test_detail_tool_cannot_read_arbitrary_id():
     first = AIMessage(content='', tool_calls=[{'name':'get_evidence_detail','args':{'item_id':'secret'},'id':'t','type':'tool_call'}])
     result = ResearchWorkflow(DB(), RAG(), DetailModel([first, AIMessage(content='{"claims":[],"gaps":["missing"]}')])).run(request(), 'user')
     assert result['status'] == 'partial'
+
+
+def test_report_format_retry_retains_evidence():
+    model = Model([call(), AIMessage(content='bad'), AIMessage(content='{"claims":[{"text":"ok","evidence_ids":["e1"]}],"gaps":[]}')])
+    result = ResearchWorkflow(DB(), RAG(), model, max_rounds=1).run(request(), 'user')
+    assert result['status'] == 'completed'
+    assert any(step.get('status') == 'invalid_format' for step in result['trace'])
+
+
+def test_report_failure_preserves_evidence():
+    model = Model([call(), AIMessage(content='bad'), AIMessage(content='still bad')])
+    result = ResearchWorkflow(DB(), RAG(), model, max_rounds=1).run(request(), 'user')
+    assert result['status'] == 'partial'
+    assert result['evidence'][0]['id'] == 'e1'
+    assert result['claims'] == []
