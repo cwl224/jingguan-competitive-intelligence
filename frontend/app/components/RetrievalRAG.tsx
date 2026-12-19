@@ -68,6 +68,7 @@ function typeLabel(type: KnowledgeItemType) {
 }
 
 export default function RetrievalRAG({ project, initialQuestion = "" }: Props) {
+  const [mode, setMode] = useState<"extractive" | "llm">("extractive");
   const [question, setQuestion] = useState(initialQuestion);
   const [competitors, setCompetitors] = useState<string[]>([]);
   const [availableCompetitors, setAvailableCompetitors] = useState<string[]>([]);
@@ -106,6 +107,7 @@ export default function RetrievalRAG({ project, initialQuestion = "" }: Props) {
     }
     setQuestion(normalized);
     setLoading(true);
+    setResult(null);
     try {
       const response = await queryRAG(project.id, normalized, {
         competitors,
@@ -113,7 +115,7 @@ export default function RetrievalRAG({ project, initialQuestion = "" }: Props) {
         review_statuses: verifiedOnly ? ["verified"] : [],
         include_at_risk: includeAtRisk,
         top_k: topK,
-      });
+      }, mode);
       setResult(response);
       if (response.answer_type === "insufficient") {
         messageApi.warning("证据不足，系统已拒绝补写答案");
@@ -123,7 +125,7 @@ export default function RetrievalRAG({ project, initialQuestion = "" }: Props) {
     } finally {
       setLoading(false);
     }
-  }, [competitors, includeAtRisk, itemTypes, messageApi, project.id, question, topK, verifiedOnly]);
+  }, [mode, competitors, includeAtRisk, itemTypes, messageApi, project.id, question, topK, verifiedOnly]);
 
   useEffect(() => {
     const normalized = initialQuestion.trim();
@@ -177,6 +179,7 @@ export default function RetrievalRAG({ project, initialQuestion = "" }: Props) {
 
       <section className="rag-query-card">
         <div className="rag-query-card__main">
+          <Select aria-label="回答模式" value={mode} disabled={loading} onChange={setMode} options={[{ value: "extractive", label: "证据抽取 · 无需模型" }, { value: "llm", label: "LLM 分析 · 基于证据生成" }]} />
           <Input.TextArea
             value={question}
             onChange={(event) => setQuestion(event.target.value)}
@@ -252,6 +255,7 @@ export default function RetrievalRAG({ project, initialQuestion = "" }: Props) {
                   <span>综合置信度</span>
                 </div>
               </div>
+              <p><Tag>{({ extractive_grounded: "证据抽取", llm_grounded: "LLM 分析", llm_refused: "LLM 模式 · 无证据拒答", extractive_fallback: "LLM 不可用 · 已回退证据抽取" })[result.trace.generation_mode]}</Tag>{result.trace.model_name && <span>{result.trace.model_name} · {result.trace.usage?.total_tokens ?? 0} tokens</span>}</p>
               <h2>{result.question}</h2>
               <div className="rag-answer__body">{renderAnswer(result.answer)}</div>
               <div className="rag-notices">
@@ -308,7 +312,7 @@ export default function RetrievalRAG({ project, initialQuestion = "" }: Props) {
                 {result.trace.query_terms.slice(0, 18).map((term) => <Tag key={term}>{term}</Tag>)}
               </Space>
             </div>
-            <div className="rag-model-note"><DatabaseOutlined /> 本地抽取式生成 · 不调用外部模型</div>
+            <div className="rag-model-note"><DatabaseOutlined /> {result?.trace.generation_mode === "llm_grounded" ? "LLM 基于授权证据生成" : result?.trace.generation_mode === "extractive_fallback" ? "模型未完成生成 · 已回退证据抽取" : "本地证据抽取 · 未调用外部模型"}</div>
           </aside>
         </div>
       )}

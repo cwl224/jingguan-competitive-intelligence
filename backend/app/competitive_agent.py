@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 import json
+import os
 from uuid import uuid4
 
 from .database import Database
@@ -436,5 +437,15 @@ class CompetitiveAnalysisAgent:
             created_at=created_at,
             completed_at=completed_at,
         )
+        if os.getenv("RESEARCH_ENABLED", "false").lower() == "true":
+            from .research_workflow import ResearchWorkflow
+            try:
+                result.research = ResearchWorkflow(self.database, self.rag).run(payload, actor_id)
+            except Exception:
+                result.research = {"status": "failed", "claims": [], "gaps": ["模型研究失败，请检查服务配置后重试。"]}
+                result.notices.append("模型研究未完成，当前矩阵保留规则分析结果。")
+        if result.research and result.research.get("status") != "completed":
+            result.status = "partial"
+        result.completed_at = utc_now()
         self.database.save_competitive_analysis(result.model_dump(), actor_id)
         return result

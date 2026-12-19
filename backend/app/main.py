@@ -1781,6 +1781,29 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(status_code=404, detail="竞品分析任务不存在")
         return result
 
+    @app.get(f"{app_settings.api_prefix}/competitive-analysis/runs/{{run_id}}/export")
+    def export_analysis(run_id: str, db: DatabaseDependency, user_id: UserDependency,
+                        agent: CompetitiveAgentDependency, format: Literal["docx", "pdf"] = "docx"):
+        project_id = db.get_resource_project_id("competitive_analysis", run_id)
+        if project_id is None:
+            raise HTTPException(status_code=404, detail="分析不存在")
+        ensure_project_access(db, user_id, project_id, "reports.export")
+        result = agent.get(run_id)
+        snapshot = result.model_dump()
+        research = snapshot.get("research") or {}
+        report = {"title": result.title, "version": 1, "data_cutoff": result.data_cutoff,
+                  "evidence_count": len(research.get("evidence", [])) or result.sample_size,
+                  "source_count": result.source_count, "confidence": 0,
+                  "sections": {"执行摘要": result.executive_summary,
+                               "分析状态": result.status,
+                               "模型结论": research.get("claims", []),
+                               "证据缺口": research.get("gaps", []),
+                               "模型证据": research.get("evidence", []),
+                               "规则对比矩阵": snapshot["matrix"]}}
+        body = build_docx(report) if format == "docx" else build_pdf(report)
+        return Response(content=body, media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document" if format == "docx" else "application/pdf",
+                        headers={"Content-Disposition": f'attachment; filename="analysis-{run_id}.{format}"'})
+
     return app
 
 

@@ -278,6 +278,28 @@ class RAGEngine:
                 },
             ],
         }
+        trace["requested_mode"] = payload.mode
+        if payload.mode == "llm":
+            if not citations:
+                trace["generation_mode"] = "llm_refused"
+                notices.append("未检索到证据，未调用外部模型。")
+            else:
+                try:
+                    from .llm_generation import generate_answer
+                    generated = generate_answer(payload.question.strip(), citations)
+                    answer = generated["answer"]
+                    answer_type = generated["answer_type"]
+                    if answer_type == "insufficient":
+                        confidence = 0
+                    trace["generation_mode"] = "llm_grounded"
+                    trace["model_name"] = generated["model"]
+                    trace["usage"] = {key: int(generated["usage"].get(key, 0)) for key in ("input_tokens", "output_tokens", "total_tokens")}
+                    notices.append("LLM 分析仅使用当前检索证据；引用编号通过校验不代表结论已完成人工核实。")
+                    trace["stages"][-1].update(label="LLM 证据分析", status="completed" if answer_type == "grounded" else "warning", detail="基于授权证据生成并校验引用；保留证据缺口。")
+                except Exception:
+                    trace["generation_mode"] = "extractive_fallback"
+                    notices.append("LLM 未启用、配置缺失或生成失败，已回退到证据抽取；未展示未经校验的模型内容。")
+                    trace["stages"][-1].update(status="warning", detail="模型未完成生成，返回原有抽取式结果。")
         response = RAGResponse(
             id=query_id,
             project_id=payload.project_id,
@@ -291,6 +313,9 @@ class RAGEngine:
             notices=notices,
             created_at=created_at,
         )
+        audit_trace = json.loads(response.trace.model_dump_json())
+        audit_trace["answer_snapshot"] = response.answer
+        audit_trace["evidence_snapshot"] = [item.model_dump() for item in response.citations]
         self.database.log_rag_query(
             query_id,
             payload.project_id,
@@ -299,7 +324,7 @@ class RAGEngine:
             [item.item_id for item in citations],
             answer_type,
             confidence,
-            json.loads(response.trace.model_dump_json()),
+            audit_trace,
             actor_id,
             created_at,
         )
