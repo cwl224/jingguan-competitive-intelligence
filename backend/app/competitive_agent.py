@@ -444,5 +444,8 @@ class CompetitiveAnalysisAgent:
             except Exception:
                 result.research = {"status": "failed", "claims": [], "gaps": ["模型研究失败，请检查服务配置后重试。"]}
                 result.notices.append("模型研究未完成，当前矩阵保留规则分析结果。")
+        if result.research and result.research.get("status") != "completed":
+            result.status = "partial"
+        result.completed_at = utc_now()
         self.database.save_competitive_analysis(result.model_dump(), actor_id)
         return result

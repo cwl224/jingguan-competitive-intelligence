@@ -312,7 +312,7 @@ export default function RetrievalRAG({ project, initialQuestion = "" }: Props) {
                 {result.trace.query_terms.slice(0, 18).map((term) => <Tag key={term}>{term}</Tag>)}
               </Space>
             </div>
-            <div className="rag-model-note"><DatabaseOutlined /> 本地抽取式生成 · 不调用外部模型</div>
+            <div className="rag-model-note"><DatabaseOutlined /> {result?.trace.generation_mode === "llm_grounded" ? "LLM 基于授权证据生成" : result?.trace.generation_mode === "extractive_fallback" ? "模型未完成生成 · 已回退证据抽取" : "本地证据抽取 · 未调用外部模型"}</div>
           </aside>
         </div>
       )}

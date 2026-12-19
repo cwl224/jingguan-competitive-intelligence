@@ -313,6 +313,9 @@ class RAGEngine:
             notices=notices,
             created_at=created_at,
         )
+        audit_trace = json.loads(response.trace.model_dump_json())
+        audit_trace["answer_snapshot"] = response.answer
+        audit_trace["evidence_snapshot"] = [item.model_dump() for item in response.citations]
         self.database.log_rag_query(
             query_id,
             payload.project_id,
@@ -321,7 +324,7 @@ class RAGEngine:
             [item.item_id for item in citations],
             answer_type,
             confidence,
-            json.loads(response.trace.model_dump_json()),
+            audit_trace,
             actor_id,
             created_at,
         )

@@ -901,6 +901,7 @@ export type CompetitiveAnalysisResult = {
     status: string;
     claims: Array<{ text: string; evidence_ids: string[] }>;
     gaps: string[];
+    evidence?: Array<{ id: string; title?: string; summary?: string; evidence_excerpt?: string; source_url?: string }>;
     elapsed_ms?: number;
     usage?: { input_tokens: number; output_tokens: number };
     trace?: Array<{ stage: string; name?: string; status?: string }>;
